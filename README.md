@@ -1,12 +1,12 @@
 # CANIAS Bank Movement Integration Service
 
-Node.js 22 service that pulls account movements from **VakifBank** and **Ziraat Bank** over SOAP, normalizes them, applies business rules, and inserts into CANIAS **Microsoft SQL Server**. Runs on a cron schedule or via REST. Duplicate rows are detected and skipped (idempotent inserts).
+Node.js 22 service that syncs **corporate bank account movements** into CANIAS **Microsoft SQL Server**: SOAP extract → normalize → business rules → `BANK_MOVEMENTS` insert. Runs on a **cron** schedule or via **REST** (optional date range, dry-run without insert). Duplicate rows are detected and skipped (idempotent sync). Bank connectors are configured in JSON—add adapters without changing the core pipeline.
 
 JavaScript only — no build step. Entry point: `src/server.js`.
 
 **Scope:** SOAP → MSSQL sync only. CANIAS consumes `BANK_MOVEMENTS`; there is no movement list API.
 
-**Core path:** `Scheduler` or `POST /process` → `ProcessBankMovementsUseCase` → `BankSync` → SOAP + parse → `MovementLoader` → INSERT.
+**Core path:** `Scheduler` or `POST /api/v1/services/fetch-movements` → `ProcessBankMovementsUseCase` → `BankSync` → SOAP + parse → `MovementLoader` → INSERT.
 
 ## How processing works
 
@@ -34,13 +34,13 @@ sequenceDiagram
   participant Client
   participant API as Express
   participant UC as ProcessBankMovementsUseCase
-  Client->>API: POST /api/v1/process
-  API->>UC: execute(bank, networkId, optional range)
+  Client->>API: POST /api/v1/services/fetch-movements
+  API->>UC: execute(bank, networkId, optional range, persist flag)
   UC-->>API: ProcessingSummary
   API-->>Client: 200, 207 partial, or 409 if busy
 ```
 
-Optional body: `bank`, `networkId`, `startDateTime`, `endDateTime` (ISO-8601). Manual range is capped by `MAX_MANUAL_QUERY_RANGE_HOURS`.
+Optional body: `bank`, `networkId`, `startDateTime`, `endDateTime` (ISO-8601), `persistToDatabase`, `creditFilterOnly`, preview options. Manual range is capped by `MAX_MANUAL_QUERY_RANGE_HOURS`.
 
 ### Component overview
 
@@ -119,14 +119,14 @@ Example SOAP XML for tests and docs: `tests/testFixtures/` (e.g. `ziraatReq.xml`
 
 | File | Role |
 |------|------|
-| `.env.example` → `.env` | App settings, DB credentials, bank secrets (single env file) |
-| `banks.example.json` → `banks.json` | Endpoints and accounts; `${ENV_VAR}` placeholders |
+| `config/.env.example` | Template only — **committed**. Copy to `config/.env` locally |
+| `config/.env` | Real secrets — **gitignored**, never push to GitHub / `main` |
+| `banks.example.json` → `banks.json` | Endpoints and accounts; `${ENV_VAR}` placeholders (`banks.json` gitignored) |
 | `loadConfig.js` | Loads `config/.env`, validates with Zod |
 
 ```bash
 cp config/.env.example config/.env
 cp config/banks.example.json config/banks.json
-# Edit config/.env and config/banks.json
 ```
 
 Placeholders in `banks.json` (e.g. `${ZIRAAT_PASSWORD}`) are resolved from `config/.env` at startup. Default bank file path: `config/banks.json` (override with `BANK_CONFIG_PATH` for tests).
@@ -139,16 +139,15 @@ Key env vars (full list in `config/.env.example`):
 - **DB:** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, pool and TLS flags
 - **API:** `API_KEY_ENABLED`, `API_KEY`
 
-Only `config/.env` is loaded automatically (not a root `.env`).
+Only `config/.env` is loaded automatically. Do not place a root `.env`; keep all env files under `config/`.
 
 ## Local setup
 
 ```bash
 npm install
 npm run db:migrate
-npm run dev          # node --watch src/server.js
-# or
-npm start            # node src/server.js
+npm run dev
+npm start
 ```
 
 ## Docker
@@ -181,14 +180,10 @@ Use a SQL login with least privilege: **INSERT** and **SELECT** on `BANK_MOVEMEN
 | GET | `/health` | Liveness (does not depend on banks or DB) |
 | GET | `/ready` | Readiness (config + DB pool) |
 | GET | `/api/v1/services` | Service catalog (all operations and parameters) |
-| GET | `/api/v1/services/version` | Same as `/api/v1/version` |
-| GET | `/api/v1/services/status` | Same as `/api/v1/status` |
+| GET | `/api/v1/services/version` | Version / build info |
+| GET | `/api/v1/services/status` | Scheduler and last run summary |
 | GET | `/api/v1/services/config` | Redacted config snapshot (API key when enabled) |
 | POST | `/api/v1/services/fetch-movements` | Fetch movements; optional date range, insert toggle, credit filter |
-| POST | `/api/v1/services/fetch-movements/preview` | SOAP + validate only (`persistToDatabase=false`) |
-| GET | `/api/v1/status` | Scheduler and last run summary |
-| GET | `/api/v1/version` | Version / build info |
-| POST | `/api/v1/process` | Manual fetch run |
 
 Manual run example (insert to MSSQL):
 
@@ -198,23 +193,15 @@ curl -X POST http://localhost:3000/api/v1/services/fetch-movements \
   -d '{"bank":"ZIRAAT","networkId":"033","startDateTime":"2026-07-21T00:00:00+03:00","endDateTime":"2026-07-21T12:00:00+03:00","persistToDatabase":true}'
 ```
 
-Preview only (no INSERT):
+Dry-run (SOAP only, no INSERT):
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/services/fetch-movements/preview \
+curl -X POST http://localhost:3000/api/v1/services/fetch-movements \
   -H 'Content-Type: application/json' \
-  -d '{"bank":"ZIRAAT","startDateTime":"2026-07-21T00:00:00+03:00","endDateTime":"2026-07-21T12:00:00+03:00"}'
+  -d '{"bank":"ZIRAAT","startDateTime":"2026-07-21T00:00:00+03:00","endDateTime":"2026-07-21T12:00:00+03:00","persistToDatabase":false}'
 ```
 
-Legacy endpoint (always inserts):
-
-```bash
-curl -X POST http://localhost:3000/api/v1/process \
-  -H 'Content-Type: application/json' \
-  -d '{"bank":"ZIRAAT","networkId":"033"}'
-```
-
-When `API_KEY_ENABLED=true`, send `X-API-Key` on `/api/v1/process`.
+When `API_KEY_ENABLED=true`, send `X-API-Key` on protected service routes (`config`, `fetch-movements`).
 
 ## Operations
 
@@ -251,7 +238,7 @@ JSON logs via Pino. Passwords, IBANs, and account numbers are redacted or masked
 
 ## Security
 
-- Do not commit `config/.env` or `config/banks.json`; use `${VAR}` placeholders in JSON and secrets in `.env`
+- Do not commit `config/.env` or `config/banks.json`; only `config/.env.example` and `banks.example.json` belong in the repo. Use `${VAR}` placeholders in JSON and secrets in local `config/.env`
 - Pino redacts sensitive field paths (password, IBAN, authorization headers, etc.); SOAP debug logs use sanitized XML
 - Helmet and rate limiting on HTTP; optional API key for sensitive routes
 - Do not disable TLS validation globally; use proper bank endpoint certificates in production

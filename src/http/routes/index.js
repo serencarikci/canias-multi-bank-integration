@@ -10,9 +10,9 @@ const security_middleware_1 = require("../middleware/securityMiddleware");
 const async_middleware_1 = require("../middleware/asyncMiddleware");
 function createHttpRouter(deps) {
     const router = (0, express_1.Router)();
-    const { config, processController, statusController, servicesController, repository } = deps;
-    router.get('/', statusController.root);
-    router.get('/health', statusController.health);
+    const { config, servicesController, repository } = deps;
+    router.get('/', servicesController.root);
+    router.get('/health', servicesController.health);
     router.get('/ready', async (_req, res) => {
         try {
             await repository.healthCheck();
@@ -22,8 +22,6 @@ function createHttpRouter(deps) {
             res.status(503).json({ status: 'not_ready', timestamp: new Date().toISOString() });
         }
     });
-    router.get('/api/v1/status', statusController.status);
-    router.get('/api/v1/version', statusController.version);
     router.get('/api/v1/services', servicesController.catalog);
     router.get('/api/v1/services/version', servicesController.version);
     router.get('/api/v1/services/status', servicesController.status);
@@ -35,8 +33,6 @@ function createHttpRouter(deps) {
         standardHeaders: true,
         legacyHeaders: false,
     });
-    router.post('/api/v1/process', protectedMiddleware, processLimiter, (0, async_middleware_1.asyncHandler)(processController.process));
     router.post('/api/v1/services/fetch-movements', protectedMiddleware, processLimiter, (0, async_middleware_1.asyncHandler)(servicesController.fetchMovements));
-    router.post('/api/v1/services/fetch-movements/preview', protectedMiddleware, processLimiter, (0, async_middleware_1.asyncHandler)(servicesController.previewMovements));
     return router;
 }

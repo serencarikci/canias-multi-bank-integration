@@ -3,7 +3,12 @@ dist/
 build-js/
 coverage/
 logs/
-config/.env
-config/banks.json
 *.log
 .DS_Store
+
+.env
+.env.*
+config/.env
+config/.env.*
+!config/.env.example
+config/banks.json

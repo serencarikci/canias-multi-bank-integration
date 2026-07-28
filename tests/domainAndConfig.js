@@ -8,7 +8,6 @@ const banks_1 = require("../src/banks");
 const application_errors_1 = require("../src/domain/applicationErrors");
 const processing_run_service_1 = require("../src/application/processingRunService");
 const load_config_1 = require("../config/loadConfig");
-const logger_1 = require("../src/logger");
 const node_path_1 = __importDefault(require("node:path"));
 describe('domain parsers', () => {
     it('parses decimal comma and dot formats', () => {
@@ -79,11 +78,5 @@ describe('configuration validation', () => {
             BANK_CONFIG_PATH: node_path_1.default.resolve(__dirname, 'testFixtures/banks.json'),
         });
         expect(config.enabledAccounts.length).toBeGreaterThan(0);
-    });
-});
-describe('secret redaction', () => {
-    it('redacts password fields in text', () => {
-        const text = (0, logger_1.redactSecretsInText)('{"password":"secret-value"}');
-        expect(text).not.toContain('secret-value');
     });
 });

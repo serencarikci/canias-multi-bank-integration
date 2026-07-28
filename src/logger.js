@@ -4,7 +4,6 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createLogger = createLogger;
-exports.redactSecretsInText = redactSecretsInText;
 const pino_1 = __importDefault(require("pino"));
 const redactPaths = [
     'password',
@@ -37,9 +36,4 @@ function createLogger(level = process.env.LOG_LEVEL ?? 'info') {
         },
         timestamp: pino_1.default.stdTimeFunctions.isoTime,
     });
-}
-function redactSecretsInText(text) {
-    return text
-        .replace(/("password"\s*:\s*")[^"]+"/gi, '$1[REDACTED]"')
-        .replace(/("sifre"\s*:\s*")[^"]+"/gi, '$1[REDACTED]"');
 }

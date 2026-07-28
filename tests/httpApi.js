@@ -7,7 +7,6 @@ const supertest_1 = __importDefault(require("supertest"));
 const pino_1 = __importDefault(require("pino"));
 const load_config_1 = require("../config/loadConfig");
 const app_1 = require("../src/app");
-const system_controller_1 = require("../src/http/controllers/systemController");
 const services_controller_1 = require("../src/http/controllers/servicesController");
 const services_1 = require("../src/services");
 const process_bank_movements_use_case_1 = require("../src/application/processBankMovementsUseCase");
@@ -50,14 +49,11 @@ function createTestApp(apiKeyEnabled = false) {
         config,
         useCase,
         runService,
-        repository,
     });
     return {
         app: (0, app_1.createApp)({
             config,
             logger: (0, pino_1.default)({ level: 'silent' }),
-            processController: new system_controller_1.ProcessController(integrationServices),
-            statusController: new system_controller_1.StatusController(integrationServices),
             servicesController: new services_controller_1.ServicesController(integrationServices),
             repository,
         }),
@@ -71,13 +67,13 @@ describe('HTTP API', () => {
         expect(res.status).toBe(200);
         expect(res.body.status).toBe('up');
     });
-    it('returns version', async () => {
-        const res = await (0, supertest_1.default)(app).get('/api/v1/version');
+    it('returns version via services', async () => {
+        const res = await (0, supertest_1.default)(app).get('/api/v1/services/version');
         expect(res.status).toBe(200);
         expect(res.body.version).toBeDefined();
     });
-    it('returns status', async () => {
-        const res = await (0, supertest_1.default)(app).get('/api/v1/status');
+    it('returns status via services', async () => {
+        const res = await (0, supertest_1.default)(app).get('/api/v1/services/status');
         expect(res.status).toBe(200);
         expect(res.body.enabledBanks).toBeDefined();
     });
@@ -86,9 +82,9 @@ describe('HTTP API', () => {
         expect(res.status).toBe(200);
         expect(res.body.services.some((s) => s.id === 'fetchMovements')).toBe(true);
     });
-    it('validates process request dates', async () => {
+    it('validates fetch-movements dates', async () => {
         const res = await (0, supertest_1.default)(app)
-            .post('/api/v1/process')
+            .post('/api/v1/services/fetch-movements')
             .send({ startDateTime: '2026-07-21T10:00:00+03:00', endDateTime: '2026-07-21T09:00:00+03:00' });
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -97,20 +93,20 @@ describe('HTTP API', () => {
         const res = await (0, supertest_1.default)(app).get('/ready');
         expect(res.status).toBe(200);
     });
-    it('processes manually', async () => {
-        const res = await (0, supertest_1.default)(app).post('/api/v1/process').send({});
+    it('fetches movements manually', async () => {
+        const res = await (0, supertest_1.default)(app).post('/api/v1/services/fetch-movements').send({});
         expect(res.status).toBe(200);
         expect(res.body.runId).toBeDefined();
     });
-    it('preview fetch without insert', async () => {
+    it('dry-run without insert', async () => {
         const res = await (0, supertest_1.default)(app)
-            .post('/api/v1/services/fetch-movements/preview')
-            .send({ bank: 'ZIRAAT' });
+            .post('/api/v1/services/fetch-movements')
+            .send({ bank: 'ZIRAAT', persistToDatabase: false });
         expect(res.status).toBe(200);
         expect(res.body.persistToDatabase).toBe(false);
     });
     it('returns consistent error shape', async () => {
-        const res = await (0, supertest_1.default)(app).post('/api/v1/process').send({ bank: 'INVALID' });
+        const res = await (0, supertest_1.default)(app).post('/api/v1/services/fetch-movements').send({ bank: 'INVALID' });
         expect(res.status).toBe(400);
         expect(res.body.error.correlationId).toBeDefined();
     });
@@ -118,7 +114,7 @@ describe('HTTP API', () => {
 describe('API key middleware', () => {
     it('rejects missing key when enabled', async () => {
         const { app } = createTestApp(true);
-        const res = await (0, supertest_1.default)(app).post('/api/v1/process').send({});
+        const res = await (0, supertest_1.default)(app).post('/api/v1/services/fetch-movements').send({});
         expect(res.status).toBe(401);
     });
 });

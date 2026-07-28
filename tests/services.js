@@ -14,17 +14,16 @@ describe('IntegrationServices', () => {
             config,
             useCase: { execute: jest.fn() },
             runService: new processing_run_service_1.ProcessingRunService(),
-            repository: {},
         });
         const catalog = services.listServices();
-        expect(catalog.services.find((s) => s.id === 'previewMovements')?.path).toContain('/preview');
+        expect(catalog.services.find((s) => s.id === 'fetchMovements')?.path).toContain('/fetch-movements');
+        expect(catalog.legacy).toBeUndefined();
     });
     it('getConfig redacts account numbers', () => {
         const services = new services_1.IntegrationServices({
             config,
             useCase: { execute: jest.fn() },
             runService: new processing_run_service_1.ProcessingRunService(),
-            repository: {},
         });
         const snapshot = services.getConfig();
         expect(snapshot.banks.length).toBeGreaterThan(0);

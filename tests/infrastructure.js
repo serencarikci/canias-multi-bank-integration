@@ -80,6 +80,12 @@ describe('query window helpers', () => {
         expect((0, process_bank_movements_use_case_1.validateManualQueryRange)(start, end, 24).valid).toBe(true);
         expect((0, process_bank_movements_use_case_1.validateManualQueryRange)(end, start, 24).valid).toBe(false);
     });
+    it('uses explicit override window', () => {
+        const start = new Date('2026-01-01T00:00:00Z');
+        const end = new Date('2026-01-02T00:00:00Z');
+        const window = (0, process_bank_movements_use_case_1.calculateQueryWindow)({ dataExtractionDurationMinutes: 60, queryOverlapMinutes: 0, timezone: 'UTC' }, { start, end });
+        expect(window.start.toISOString()).toBe(start.toISOString());
+    });
 });
 describe('configuration errors', () => {
     it('fails when env placeholder missing', () => {

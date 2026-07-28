@@ -21,8 +21,6 @@ function createApp(deps) {
     }));
     app.use((0, routes_1.createHttpRouter)({
         config: deps.config,
-        processController: deps.processController,
-        statusController: deps.statusController,
         servicesController: deps.servicesController,
         repository: deps.repository,
     }));

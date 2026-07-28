@@ -58,4 +58,13 @@ describe('ProcessBankMovementsUseCase', () => {
         await expect(useCase.execute({ bank: 'ZIRAAT' })).rejects.toThrow('Processing already in progress');
         runService.release('cleanup', true);
     });
+    it('marks partial when bank factory throws', async () => {
+        const useCase = new process_bank_movements_use_case_1.ProcessBankMovementsUseCase(config, {
+            getSync: () => {
+                throw new Error('factory failure');
+            },
+        }, new processing_run_service_1.ProcessingRunService(), logger);
+        const summary = await useCase.execute({ bank: 'ZIRAAT' });
+        expect(summary.status).toBe('partial');
+    });
 });

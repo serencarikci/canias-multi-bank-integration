@@ -1,7 +1,7 @@
 {
   "name": "canias-bank-movement-integration",
   "version": "1.0.0",
-  "description": "CANIAS Bank Movement Integration Service — SOAP banks to MSSQL",
+  "description": "CANIAS ERP integration: scheduled and on-demand SOAP bank movement sync into MSSQL with idempotent inserts",
   "main": "src/server.js",
   "engines": {
     "node": ">=22.0.0"

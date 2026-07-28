@@ -7,6 +7,21 @@ class ServicesController {
     constructor(services) {
         this.services = services;
     }
+    root = (_req, res) => {
+        res.json({
+            service: this.services.config.serviceName,
+            health: '/health',
+            ready: '/ready',
+            services: '/api/v1/services',
+        });
+    };
+    health = (_req, res) => {
+        res.json({
+            status: 'up',
+            service: this.services.config.serviceName,
+            timestamp: new Date().toISOString(),
+        });
+    };
     catalog = (_req, res) => {
         res.json(this.services.listServices());
     };
@@ -20,12 +35,6 @@ class ServicesController {
         res.json(this.services.getStatus());
     };
     fetchMovements = async (req, res) => {
-        await this.runFetch(req, res, false);
-    };
-    previewMovements = async (req, res) => {
-        await this.runFetch(req, res, true);
-    };
-    async runFetch(req, res, forcePreview) {
         const parsed = request_schemas_1.fetchMovementsServiceSchema.safeParse(req.body ?? {});
         if (!parsed.success) {
             throw new application_errors_1.ValidationError('Invalid fetch-movements request', [
@@ -42,13 +51,12 @@ class ServicesController {
                 networkId: parsed.data.networkId,
                 startDateTime,
                 endDateTime,
-                persistToDatabase: forcePreview ? false : parsed.data.persistToDatabase,
+                persistToDatabase: parsed.data.persistToDatabase,
                 creditFilterOnly: parsed.data.creditFilterOnly,
                 includeMovementPreview: parsed.data.includeMovementPreview,
                 previewLimit: parsed.data.previewLimit,
             }, req.correlationId);
-            const statusCode = summary.status === 'partial' ? 207 : 200;
-            res.status(statusCode).json(summary);
+            res.status(summary.status === 'partial' ? 207 : 200).json(summary);
         }
         catch (error) {
             if (error instanceof application_errors_1.ConcurrentExecutionError) {
@@ -64,6 +72,6 @@ class ServicesController {
             }
             throw error;
         }
-    }
+    };
 }
 exports.ServicesController = ServicesController;

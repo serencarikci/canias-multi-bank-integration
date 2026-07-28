@@ -21,6 +21,16 @@ describe('Vakifbank response parser', () => {
         expect(movements[0].senderIban).toBe('TR120001001234567890123456');
         expect(movements[0].bankName).toBe('VAKIFBANK');
     });
+    it('maps iban fallback field on raw movement', () => {
+        const movement = (0, vakifBankResponseParser_1.mapMovement)({
+            IslemNo: '1',
+            IslemTarihZamani: '2026-07-21T10:00:00',
+            Tutar: '10',
+            BorcAlacak: 'A',
+            Detaylar: { GonderenIbanNumarasi: 'TR120001001234567890123456' },
+        }, account, new Date());
+        expect(movement?.senderIban).toBe('TR120001001234567890123456');
+    });
     it('returns empty list for empty response', () => {
         const parsed = (0, soapXml_1.parseXmlDocument)(fixture('vakifBankEmpty.xml'));
         const movements = (0, vakifBankResponseParser_1.extractMovements)(parsed, account, new Date());

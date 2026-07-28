@@ -4,6 +4,10 @@ coverage
 logs
 .git
 .env
+.env.*
+config/.env
+config/.env.*
+!config/.env.example
 config/banks.json
 tests
 *.md

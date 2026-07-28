@@ -11,7 +11,6 @@ const mssql_bank_movement_repository_1 = require("./mssqlBankMovementRepository"
 const banks_1 = require("./banks");
 const processing_run_service_1 = require("./application/processingRunService");
 const process_bank_movements_use_case_1 = require("./application/processBankMovementsUseCase");
-const system_controller_1 = require("./http/controllers/systemController");
 const services_controller_1 = require("./http/controllers/servicesController");
 const services_1 = require("./services");
 const scheduler_service_1 = require("./schedulerService");
@@ -35,16 +34,11 @@ async function bootstrap() {
         config,
         useCase,
         runService,
-        repository,
     });
     const servicesController = new services_controller_1.ServicesController(integrationServices);
-    const processController = new system_controller_1.ProcessController(integrationServices);
-    const statusController = new system_controller_1.StatusController(integrationServices);
     const app = (0, app_1.createApp)({
         config,
         logger,
-        processController,
-        statusController,
         servicesController,
         repository,
     });
